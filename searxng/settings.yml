@@ -1,0 +1,51 @@
+use_default_settings: true
+
+general:
+  instance_name: "research-agent"
+  enable_metrics: false
+
+server:
+  secret_key: "change-me-to-a-long-random-string"
+  limiter: false
+  image_proxy: false
+  default_http_headers:
+    X-Content-Type-Options: nosniff
+    X-Download-Options: noopen
+    X-Robots-Tag: noindex, nofollow
+    Referrer-Policy: no-referrer
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  default_lang: "en"
+  formats:
+    - html
+    - json
+
+ui:
+  static_use_hash: true
+
+# Lean engine set; tweak as needed. Bing/Google/DuckDuckGo are core; the rest add diversity.
+engines:
+  - name: google
+    disabled: false
+  - name: bing
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: brave
+    disabled: false
+  - name: qwant
+    disabled: false
+  - name: wikipedia
+    disabled: false
+  - name: github
+    disabled: false
+  - name: stackoverflow
+    disabled: false
+  - name: arxiv
+    disabled: false
+  - name: hackernews
+    disabled: false
+  - name: reddit
+    disabled: false

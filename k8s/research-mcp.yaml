@@ -1,0 +1,85 @@
+# Research-agent MCP server. HTTP transport on :7100, reachable from MCP
+# clients (Claude Code, etc.) over the cluster network or a NodePort/Ingress.
+#
+# Image: replace `IMAGE_REGISTRY/research-agent-mcp:TAG` with your registry
+# path before applying. Multi-arch builds (amd64+arm64) cover Mac, Linux,
+# WSL targets — see k8s/README.md.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: research-mcp
+  namespace: research-agent
+  labels:
+    app: research-mcp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: research-mcp
+  template:
+    metadata:
+      labels:
+        app: research-mcp
+    spec:
+      containers:
+        - name: research-mcp
+          image: IMAGE_REGISTRY/research-agent-mcp:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 7100
+              name: http
+          env:
+            - name: MCP_TRANSPORT
+              value: "http"
+            - name: MCP_HOST
+              value: "0.0.0.0"
+            - name: MCP_PORT
+              value: "7100"
+            - name: SEARXNG_URL
+              value: "http://searxng:8080"
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: research-mcp-secrets
+                  key: OPENAI_API_KEY
+            - name: OPENAI_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: research-mcp-secrets
+                  key: OPENAI_MODEL
+                  optional: true
+            - name: OPENAI_REASONING_EFFORT
+              valueFrom:
+                secretKeyRef:
+                  name: research-mcp-secrets
+                  key: OPENAI_REASONING_EFFORT
+                  optional: true
+          readinessProbe:
+            tcpSocket:
+              port: 7100
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 7100
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests: { cpu: "200m", memory: "1Gi" }
+            limits:   { cpu: "2000m", memory: "4Gi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: research-mcp
+  namespace: research-agent
+spec:
+  # Switch to NodePort or LoadBalancer if you want to reach this from
+  # outside the cluster (e.g. from Claude Code on your laptop).
+  type: ClusterIP
+  selector:
+    app: research-mcp
+  ports:
+    - port: 7100
+      targetPort: 7100
+      name: http

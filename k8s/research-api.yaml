@@ -1,0 +1,77 @@
+# REST API. Same image as the MCP server, just runs uvicorn against the
+# FastAPI app instead. POST /research with {"query": "..."} → JSON answer.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: research-api
+  namespace: research-agent
+  labels:
+    app: research-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: research-api
+  template:
+    metadata:
+      labels:
+        app: research-api
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: research-api
+          image: IMAGE_REGISTRY/research-agent-mcp:latest
+          imagePullPolicy: Always
+          command: ["uvicorn"]
+          args:
+            - "research_agent.api.server:app"
+            - "--host=0.0.0.0"
+            - "--port=8000"
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: SEARXNG_URL
+              value: "http://searxng:8080"
+            - name: OPENAI_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: research-mcp-secrets
+                  key: OPENAI_API_KEY
+            - name: OPENAI_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: research-mcp-secrets
+                  key: OPENAI_MODEL
+                  optional: true
+            - name: OPENAI_REASONING_EFFORT
+              valueFrom:
+                secretKeyRef:
+                  name: research-mcp-secrets
+                  key: OPENAI_REASONING_EFFORT
+                  optional: true
+          readinessProbe:
+            httpGet:
+              path: /docs
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "200m", memory: "1Gi" }
+            limits:   { cpu: "2000m", memory: "4Gi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: research-api
+  namespace: research-agent
+spec:
+  # LoadBalancer: on Docker Desktop maps to localhost:8000 directly; in a
+  # real cloud (EKS/GKE/AKS) provisions an external load balancer.
+  type: LoadBalancer
+  selector:
+    app: research-api
+  ports:
+    - port: 8000
+      targetPort: 8000
+      name: http

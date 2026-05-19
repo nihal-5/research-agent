@@ -1,0 +1,67 @@
+# SearXNG: internal-only ClusterIP, configured via ConfigMap built from
+# ../searxng/settings.yml (regenerate with `kubectl create configmap ...`
+# from the file — see k8s/README.md).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: searxng
+  namespace: research-agent
+  labels:
+    app: searxng
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: searxng
+  template:
+    metadata:
+      labels:
+        app: searxng
+    spec:
+      # Disable auto-injection of `${SVC}_PORT=tcp://...` env vars — they
+      # collide with SearXNG's own PORT handling (granian reads SEARXNG_PORT
+      # and fails because it's not an integer).
+      enableServiceLinks: false
+      containers:
+        - name: searxng
+          image: searxng/searxng:latest
+          ports:
+            - containerPort: 8080
+          env:
+            - name: SEARXNG_BASE_URL
+              value: "http://searxng:8080/"
+            - name: INSTANCE_NAME
+              value: "research-agent"
+            - name: UWSGI_WORKERS
+              value: "2"
+            - name: UWSGI_THREADS
+              value: "4"
+          volumeMounts:
+            - name: config
+              mountPath: /etc/searxng
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits:   { cpu: "1000m", memory: "512Mi" }
+      volumes:
+        - name: config
+          configMap:
+            name: searxng-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: searxng
+  namespace: research-agent
+spec:
+  type: ClusterIP
+  selector:
+    app: searxng
+  ports:
+    - port: 8080
+      targetPort: 8080

@@ -1,0 +1,43 @@
+# Secrets — never commit. Use .env.example as the template.
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.python-version
+
+# Test / type-check artifacts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.cache/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Local Searxng working files (regenerated from settings.yml on container start)
+searxng/uwsgi.ini.new
+.searxng-data/
+
+# Local PID/log artifacts from start.sh / stop.sh
+*.log
+*.pid
+
+# Node (if a frontend ever lands here)
+node_modules/

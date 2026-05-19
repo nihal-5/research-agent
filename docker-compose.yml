@@ -1,0 +1,84 @@
+services:
+  searxng:
+    image: searxng/searxng:latest
+    container_name: research_agent_searxng
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./searxng:/etc/searxng:rw
+    environment:
+      - SEARXNG_BASE_URL=http://localhost:8080/
+      - INSTANCE_NAME=research-agent
+      - UWSGI_WORKERS=2
+      - UWSGI_THREADS=4
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+    restart: unless-stopped
+
+  research-mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: research-agent-mcp:latest
+    container_name: research_agent_mcp
+    depends_on:
+      - searxng
+    ports:
+      - "7100:7100"
+    environment:
+      - MCP_TRANSPORT=http
+      - MCP_HOST=0.0.0.0
+      - MCP_PORT=7100
+      - SEARXNG_URL=http://searxng:8080
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - OPENAI_REASONING_EFFORT=${OPENAI_REASONING_EFFORT:-}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+    restart: unless-stopped
+
+  # Plain REST API on :8000. Same image, just runs uvicorn against the
+  # FastAPI app instead of the MCP server.
+  research-api:
+    image: research-agent-mcp:latest
+    container_name: research_agent_api
+    depends_on:
+      - searxng
+      - research-mcp
+    ports:
+      - "8000:8000"
+    command:
+      - uvicorn
+      - research_agent.api.server:app
+      - --host=0.0.0.0
+      - --port=8000
+    environment:
+      - SEARXNG_URL=http://searxng:8080
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o-mini}
+      - OPENAI_REASONING_EFFORT=${OPENAI_REASONING_EFFORT:-}
+      # Memory-constrained tuning for 4 GB Docker Desktop on 8 GB Mac.
+      # Playwright Chromium spikes ~500 MB per fetch; disabling keeps us
+      # under the OOM ceiling at the cost of JS-heavy sites.
+      - ENABLE_PLAYWRIGHT=false
+      - MAX_PAGES_TO_FETCH=4
+      - PER_PAGE_CHAR_LIMIT=5000
+      - TOTAL_CONTEXT_CHAR_BUDGET=20000
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
+    restart: unless-stopped

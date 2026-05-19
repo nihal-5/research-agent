@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.git/
+.gitignore
+*.egg-info/
+.env
+.env.*
+searxng/uwsgi.ini.new
+dist/
+build/
